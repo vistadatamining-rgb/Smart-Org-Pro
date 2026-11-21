@@ -1,8 +1,8 @@
-# Certification notes – Smart Org Pro 2.3.0.0
+# Certification notes – Smart Org Pro 2.3.1.0
 
 | # | Microsoft item | What was done |
 |---|---|---|
-| 1 | 100.3.3.3 URLs | No youtu.be link exists in this source. The short link is in the Partner Center listing (video field): replace it with `https://www.youtube.com/watch?v=<VIDEO_ID>`. |
+| 1 | 100.3.3.3 URLs | No youtu.be link exists in this source. The short link is in the Partner Center listing (video field): replace it with `https://www.youtube.com/watch?v=kKX8p5bh4V8`. |
 | 2 | 100.6.1 Privacy Policy | `privacy/index.html` (host it at the URL in `src/Core/appInfo.ts` → `privacyUrl`, and enter the same URL in Partner Center). URL also shown in Format pane → About. |
 | 3 | 1180.2.5 Right click | `selectionManager.showContextMenu` on cards (data point) and on empty space. |
 | 4 | 1200.1.1.1 Code repository | This tree is clean (no node_modules/dist/.tmp). Push it to the `certification` branch, see below. |
