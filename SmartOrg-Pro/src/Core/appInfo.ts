@@ -11,7 +11,7 @@
  * when signing a key for this visual with License-Generator/generate-license.mjs.
  */
 export const APP_INFO = {
-  version: "2.3.0.0",
+  version: "2.3.2.0",
   productName: "smartOrgPro",
   displayName: "Smart Org Pro",
   /** Optional prefix a key may carry (e.g. "SOP1.<payload>.<signature>"). Unprefixed keys stay valid. */
