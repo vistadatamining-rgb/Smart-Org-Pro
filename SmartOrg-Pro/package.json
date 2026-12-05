@@ -1,6 +1,6 @@
 {
   "name": "smartorgpro",
-  "version": "2.3.0.0",
+  "version": "2.3.2.0",
   "description": "Smart Org Pro - Power BI custom visual (org chart with glass hover cards, KPI bars, focus mode, collapsible hierarchy)",
   "engines": {
     "node": ">=20.19.0"
