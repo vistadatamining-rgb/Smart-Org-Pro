@@ -1,43 +1,3 @@
-Smart Org Pro — Certification Notes
-
-1. Source Code Repository
-https://github.com/vistadatamining-rgb/Smart-Org-Pro
-
-The repository is intended to be publicly accessible. No username or password is required. The certification team can inspect the source code directly in the repository.
-
-2. Sample Report
-The certification sample report is provided at:
-sample/SmartOrgPro-Certification-Sample.pbix
-
-The PBIX contains a sample organizational chart report and an in-report hints and tips section.
-
-3. Testing Instructions
-Please see:
-sample/Testing-Instructions.md
-
-The instructions cover required data roles, sample report usage, hierarchy interactions, cross-filtering, zoom and pan, KPI cards, formatting options, and license testing.
-
-4. Suggested Test Sequence
-- Open the sample PBIX in Power BI Desktop.
-- Verify Employee ID and Manager ID mapping.
-- Test hierarchy expansion and collapse.
-- Test single selection, Ctrl+click multi-selection, and clearing selections.
-- Verify cross-filtering with the accompanying report visuals.
-- Test zoom and pan.
-- Review KPI cards and hover details where configured and enabled by the active license.
-- Review the visual's Format pane, including License and About.
-
-5. License
-Premium features should be evaluated using a dedicated certification license. Any key embedded in a publicly accessible sample must be specifically designated for public certification testing, time-limited, and revocable. No customer or production license key should be included.
-
-6. Privacy and Support
-Privacy Policy: https://vistacompany.ir/smart-org-pro-Privacy/
-Product Support: https://vistacompany.ir/smart-org-pro/
-Publisher Contact: vista.datamining@gmail.com
-
-
-
-
 # Smart Org Pro — Power BI Custom Visual
 
 A pbiviz project scaffold for the org-chart visual: glass hover cards, live KPI
@@ -45,6 +5,40 @@ performance bars, six themes, five connector styles, four progress-bar styles,
 Focus Mode, click-to-collapse/expand, Ctrl + wheel zoom, a department color
 legend, and an always-visible data card under each person — all exposed through
 the Format pane.
+
+## v2.3.6.0 — About card
+
+The "Always available" line in Format pane > About now states that both the hover
+performance card and the KPI cards show one measure each.
+
+All version numbers are aligned on 2.3.6.0.
+
+## v2.3.5.0 — About card
+
+The "Always available" line in Format pane > About now states that the KPI cards
+under each person show one measure.
+
+All version numbers are aligned on 2.3.5.0.
+
+## v2.3.4.0 — About card
+
+The Format pane > About card now has an "Always available" line listing what works
+out of the box: the hover performance card and the KPI cards under each person.
+
+All version numbers (`pbiviz.json`, `package.json`, `package-lock.json`,
+`src/Core/appInfo.ts`, `CERTIFICATION.md`) are aligned on 2.3.4.0.
+
+## v2.3.3.0 — Rendering events (Microsoft certification 1200.1.2)
+
+Every `update()` call now reports its rendering to the host through the Power BI
+event service: `renderingStarted()` when the update begins, then exactly one
+`renderingFinished()` on success or `renderingFailed()` on failure. Start and
+completion events match one-to-one for each update; rendering here is synchronous,
+so the completion event is sent only after the chart is fully drawn. If the host
+provides no event service, the visual simply skips the calls.
+
+All version numbers (`pbiviz.json`, `package.json`, `package-lock.json`,
+`src/Core/appInfo.ts`, `CERTIFICATION.md`) are now aligned on 2.3.3.0.
 
 ## v2.2.4.0 — Gauge style removed
 

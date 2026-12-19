@@ -456,6 +456,11 @@
           "type": {
             "text": true
           }
+        },
+        "availableFeatures": {
+          "type": {
+            "text": true
+          }
         }
       }
     },

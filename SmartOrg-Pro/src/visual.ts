@@ -13,6 +13,7 @@ import DataViewTableColumn = powerbi.DataViewMetadataColumn;
 import IViewport = powerbi.IViewport;
 import ISelectionManager = powerbi.extensibility.ISelectionManager;
 import ISelectionId = powerbi.visuals.ISelectionId;
+import IVisualEventService = powerbi.extensibility.IVisualEventService;
 
 import { FormattingSettingsService } from "powerbi-visuals-utils-formattingmodel";
 import { VisualFormattingSettingsModel } from "./settings";
@@ -283,6 +284,8 @@ function mkSvg(tag: string, attrs: Record<string, string>): SVGElement {
 export class Visual implements IVisual {
   private target: HTMLElement;
   private host: IVisualHost;
+  /** Rendering events (Microsoft certification 1200.1.2). Undefined on hosts without the service. */
+  private events?: IVisualEventService;
   private formattingSettingsService: FormattingSettingsService;
   private formattingSettings: VisualFormattingSettingsModel = new VisualFormattingSettingsModel();
 
@@ -361,6 +364,7 @@ export class Visual implements IVisual {
 
   constructor(options: VisualConstructorOptions) {
     this.host = options.host;
+    this.events = options.host.eventService;
     this.target = options.element;
     this.formattingSettingsService = new FormattingSettingsService();
     this.selectionManager = this.host.createSelectionManager();
@@ -540,6 +544,29 @@ export class Visual implements IVisual {
   }
 
   public update(options: VisualUpdateOptions): void {
+    // Rendering events: every update() call emits exactly one renderingStarted(), followed by
+    // exactly one renderingFinished() (success) or renderingFailed() (failure). Rendering in
+    // this visual is fully synchronous (DOM + SVG built inside updateInternal), so the
+    // completion event is sent right after it returns, never earlier. The `closed` flag makes
+    // a second terminal event impossible, whatever path is taken below.
+    const events = this.events;
+    let closed = false;
+    const finish = (error?: string): void => {
+      if (closed) return;
+      closed = true;
+      try {
+        if (error === undefined) events?.renderingFinished(options);
+        else events?.renderingFailed(options, error);
+      } catch {
+        // The host's event service must never be able to break the visual.
+      }
+    };
+    try {
+      events?.renderingStarted(options);
+    } catch {
+      // Same as above.
+    }
+
     // Wraps the ENTIRE update body — not just parseData/render — because
     // populateFormattingSettingsModel() and refreshLicense() can also throw on a transient/
     // incomplete DataView (e.g. mid-way through dragging fields into the well), and an
@@ -547,7 +574,8 @@ export class Visual implements IVisual {
     // unresponsive to further field changes. A previous fix only wrapped part of this
     // function, which is why the symptom kept coming back.
     try {
-      this.updateInternal(options);
+      const renderError = this.updateInternal(options);
+      finish(renderError === null ? undefined : renderError);
     } catch (err) {
       console.error("Smart Org Pro: update() failed, showing an empty chart instead of leaving the visual stuck.", err);
       this.nodes = [];
@@ -559,10 +587,12 @@ export class Visual implements IVisual {
       } catch {
         // Nothing more we can safely do — but we've avoided leaving stale/partial DOM state.
       }
+      finish(err instanceof Error ? err.message : String(err));
     }
   }
 
-  private updateInternal(options: VisualUpdateOptions): void {
+  /** Returns null when the render succeeded, or an error message when it fell back to an empty chart. */
+  private updateInternal(options: VisualUpdateOptions): string | null {
     const dataView: DataView = options.dataViews && options.dataViews[0];
     this.formattingSettings = this.formattingSettingsService.populateFormattingSettingsModel(
       VisualFormattingSettingsModel, dataView
@@ -578,12 +608,14 @@ export class Visual implements IVisual {
     // or a Power BI intermediate update mid-drag) taking down the WHOLE visual with an
     // uncaught exception — which can leave the report editor stuck/unresponsive to further
     // field changes. Parsing/rendering failures now degrade to an empty chart instead.
+    let renderError: string | null = null;
     try {
       this.parseData(dataView);
       this.restoreFilterState(options, dataView);
       this.computeDepartmentColors(dataView);
       this.render(options.viewport);
     } catch (err) {
+      renderError = err instanceof Error ? err.message : String(err);
       this.nodes = [];
       this.nodesById = {};
       this.childrenMap = {};
@@ -599,6 +631,7 @@ export class Visual implements IVisual {
 
     if (this.hintEl) this.hintEl.style.display = this.nodes.length ? "none" : "flex";
     this.refreshLicense({ host: this.host, dataView });
+    return renderError;
   }
 
   private refreshLicense(storageCtx: StorageCtx): void {
@@ -705,6 +738,9 @@ export class Visual implements IVisual {
 
       clear(this.licensePopupEl);
       this.licensePopupEl.appendChild(mkText("div", "sop-popup-title", "Free version"));
+      this.licensePopupEl.appendChild(
+        mkText("div", "sop-popup-sub", "Included: hover performance card and KPI cards (one measure each)")
+      );
       this.licensePopupEl.appendChild(mkText("div", "sop-popup-sub", "Requires a license:"));
       const list = mkEl("ul", "sop-popup-list");
       lockedSections(false).forEach(label => list.appendChild(mkText("li", "", label)));
@@ -1019,6 +1055,8 @@ export class Visual implements IVisual {
   private kpiVisible(slot: number): boolean {
     const c = this.formattingSettings.kpiPerfCard;
     const slices = [c.kpiVis1, c.kpiVis2, c.kpiVis3, c.kpiVis4, c.kpiVis5, c.kpiVis6, c.kpiVis7, c.kpiVis8];
+    // Without a license only ONE measure (the first value field) is shown on the KPI cards.
+    if (!this.licenseState.valid && slot !== 0) return false;
     if (slot < 0 || slot >= slices.length) return true;
     return !!slices[slot].value;
   }
@@ -1171,7 +1209,9 @@ export class Visual implements IVisual {
     const ach = this.achievementOf(s);
     const higherIsBetter = this.kpiHigherIsBetter(slot);
     const status = ach !== null ? this.kpiStatus(ach, higherIsBetter) : { color: "var(--text-1)", label: "No comparison" };
-    const style = pickByName(TOOLTIP_STYLE_NAMES, c.tooltipStyle.value);
+    const licensed = this.licenseState.valid;
+    // Without a license the tooltip keeps its default look (style and colors are customization).
+    const style = licensed ? pickByName(TOOLTIP_STYLE_NAMES, c.tooltipStyle.value) : "glass";
 
     const rows: Array<[string, string, string?]> = [];
     rows.push(["Actual", formatStat(s.raw, decimals, compact)]);
@@ -1198,9 +1238,9 @@ export class Visual implements IVisual {
     // own label). Applied to the container (background/font-size) and directly to each
     // row's label/value (not just inherited), since a couple of styles set their own
     // color on those specific elements in CSS and inheritance alone wouldn't beat that.
-    const tooltipBg = c.tooltipBackground.value.value;
-    const tooltipText = c.tooltipTextColor.value.value;
-    const tooltipFs = Math.max(8, Math.min(20, Number(c.tooltipFontSize.value) || 11));
+    const tooltipBg = licensed ? c.tooltipBackground.value.value : "#12151d";
+    const tooltipText = licensed ? c.tooltipTextColor.value.value : "#eef1f7";
+    const tooltipFs = licensed ? Math.max(8, Math.min(20, Number(c.tooltipFontSize.value) || 11)) : 11;
     tip.style.background = tooltipBg;
     tip.style.color = tooltipText;
     tip.style.fontSize = tooltipFs + "px";
@@ -1253,17 +1293,20 @@ export class Visual implements IVisual {
    */
   private buildKpiPerfArea(n: OrgNode, accent: string, viewport: IViewport): HTMLElement {
     const c = this.formattingSettings.kpiPerfCard;
-    const fs = Math.max(7, Math.min(20, Number(c.fontSize.value) || 10));
-    const containerStyle = pickByName(DC_STYLE_NAMES, c.containerStyle.value);
+    // Without a license the KPI cards work fully but keep their default look: styles, colors,
+    // size and shape below are customization and fall back to the built-in defaults.
+    const licensed = this.licenseState.valid;
+    const fs = licensed ? Math.max(7, Math.min(20, Number(c.fontSize.value) || 10)) : 10;
+    const containerStyle = licensed ? pickByName(DC_STYLE_NAMES, c.containerStyle.value) : "glass";
     const decimals = Number(c.decimals.value) || 0;
     const compact = !!c.compact.value;
-    const radius = Math.max(0, Math.min(28, Number(c.cornerRadius.value) || 0));
-    const opacity = Math.max(10, Math.min(100, Number(c.opacity.value) || 100)) / 100;
-    const bg = resolveThemeColor(c.background.value.value, "#161b26", "var(--card)");
-    const labelColorResolved = resolveThemeColor(c.labelColor.value.value, "#8b93a7", "var(--text-1)");
-    const valueColorResolved = resolveThemeColor(c.valueColor.value.value, "#eef1f7", "var(--text-0)");
-    const barHeight = Math.max(4, Math.min(28, Number(c.progressHeight.value) || 8));
-    const progressStyle = pickByName(PROGRESS_STYLE_NAMES, c.progressStyle.value);
+    const radius = licensed ? Math.max(0, Math.min(28, Number(c.cornerRadius.value) || 0)) : 12;
+    const opacity = licensed ? Math.max(10, Math.min(100, Number(c.opacity.value) || 100)) / 100 : 1;
+    const bg = resolveThemeColor(licensed ? c.background.value.value : "#161b26", "#161b26", "var(--card)");
+    const labelColorResolved = resolveThemeColor(licensed ? c.labelColor.value.value : "#8b93a7", "#8b93a7", "var(--text-1)");
+    const valueColorResolved = resolveThemeColor(licensed ? c.valueColor.value.value : "#eef1f7", "#eef1f7", "var(--text-0)");
+    const barHeight = licensed ? Math.max(4, Math.min(28, Number(c.progressHeight.value) || 8)) : 8;
+    const progressStyle = licensed ? pickByName(PROGRESS_STYLE_NAMES, c.progressStyle.value) : "marker";
     const tooltipOn = !!c.tooltipEnabled.value;
     const isExpanded = this.expandedKpiIds.has(n.id);
 
@@ -1856,7 +1899,9 @@ export class Visual implements IVisual {
     panel.appendChild(this.progressEl(barStyle, n.performance));
 
     const kpiMini = mkEl("div", "sop-kpi-mini");
-    n.kpis.forEach(k => {
+    // Without a license the panel shows ONE measure (the first); the rest need a license.
+    const shownKpis = this.licenseState.valid ? n.kpis : n.kpis.slice(0, 1);
+    shownKpis.forEach(k => {
       const row = mkEl("div", "row");
       const labelEl = mkText("span", "kpi-label", cleanKpiLabel(k.label));
       row.appendChild(labelEl);

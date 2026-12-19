@@ -591,9 +591,17 @@ export class AboutCardSettings extends FormattingSettingsCard {
     placeholder: ""
   });
 
+  // Lists what works out of the box, so users of the Free version know what they get.
+  availableFeatures = new formattingSettings.TextInput({
+    name: "availableFeatures",
+    displayName: "Always available",
+    value: "Hover performance card and KPI cards under each person (one measure each)",
+    placeholder: ""
+  });
+
   name: string = "about";
   displayName: string = "About";
-  slices: FormattingSettingsSlice[] = [this.version, this.productName, this.visit, this.privacy];
+  slices: FormattingSettingsSlice[] = [this.version, this.productName, this.visit, this.privacy, this.availableFeatures];
 }
 
 export class VisualFormattingSettingsModel extends FormattingSettingsModel {

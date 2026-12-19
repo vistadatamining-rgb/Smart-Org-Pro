@@ -35,8 +35,9 @@ const FULL_ACCESS: Record<FeatureKey, boolean> = {
   dataCard: true
 };
 
-// Everything locked to its default except basic collapse/expand navigation,
-// which stays on so the chart is still minimally usable while unlicensed.
+// Everything locked to its default except basic collapse/expand navigation, zoom, and the
+// two always-available features: the hover performance card and the KPI data cards under
+// each person. Their look (styles/colors) stays on defaults - see buildKpiPerfArea.
 const RESTRICTED: Record<FeatureKey, boolean> = {
   cardStyleChoice: false,
   layoutChoice: false,
@@ -46,13 +47,15 @@ const RESTRICTED: Record<FeatureKey, boolean> = {
   themeChoice: false,
   departmentColors: false,
   focusMode: false,
-  hoverDetailPanel: false,
+  // Always available: the performance card shown when hovering a person, limited to ONE measure.
+  hoverDetailPanel: true,
   animations: false,
   collapseExpand: true,
   // Zoom is plain navigation (like collapse/expand) — stays usable unlicensed.
   zoomControl: true,
   departmentLegend: false,
-  dataCard: false
+  // Always available: the KPI cards under each person, limited to ONE measure (see kpiVisible).
+  dataCard: true
 };
 
 export const FEATURE_MATRIX: Record<EffectiveTier, Record<FeatureKey, boolean>> = {
